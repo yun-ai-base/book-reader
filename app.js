@@ -24,8 +24,8 @@ const KEYS = {
   scroll: 'bk1024_scroll'
 };
 const DEFAULT_ICON = '📖';
-/* 书单中的特殊入口：X 长读（长文数据来自 yun-ai-base/x-longreads，由 longreads.js 渲染） */
-const LONGREADS_ENTRY = { id: 'x-longreads', type: 'longreads', title: 'X 长读', icon: '📰' };
+/* 书单中的特殊入口：X 私密长文（长文数据来自 yun-ai-base/x-longreads，由 longreads.js 渲染） */
+const LONGREADS_ENTRY = { id: 'x-longreads', type: 'longreads', title: 'X 私密长文', icon: '📰' };
 const THEMES = ['light', 'sepia', 'dark'];
 const THEME_NAMES = { light: '亮色', sepia: '羊皮纸', dark: '夜间' };
 const FONT_MIN = 13;
@@ -157,7 +157,7 @@ function cycleTheme() {
 function applyFontSize() {
   const body = $('chapterBody');
   if (body) body.style.fontSize = state.fontSize + 'px';
-  /* 供 X 长读视图跟随同一字号 */
+  /* 供 X 私密长文视图跟随同一字号 */
   document.documentElement.style.setProperty('--reader-fs', state.fontSize + 'px');
 }
 function changeFont(delta) {
@@ -718,7 +718,7 @@ function renderBookList() {
   updateActiveBookItem();
 }
 
-/* ---------- X 长读（书单中的特殊入口） ---------- */
+/* ---------- X 私密长文（书单中的特殊入口） ---------- */
 async function openLongreads() {
   if (!window.LongReads) { toast('长文模块未加载'); return; }
   if (state.view === 'longreads') {
@@ -751,7 +751,7 @@ function loadBook(book) {
     toast(`《${book.title}》内容为空，无法打开`);
     return false;
   }
-  /* 从 X 长读切回书：不把长文视图的滚动位置写进书的位置记忆 */
+  /* 从 X 私密长文切回书：不把长文视图的滚动位置写进书的位置记忆 */
   if (state.view !== 'longreads' && state.currentBook && !state.searching) saveScroll();
   if (state.view === 'longreads') {
     if (window.LongReads) window.LongReads.deactivate();

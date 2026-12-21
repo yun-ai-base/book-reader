@@ -1,7 +1,7 @@
 /* ============================================================
- * 1024 私人阅读器 · X 长读（X 私密长文）
+ * 1024 私人阅读器 · X 私密长文（X 私密长文）
  * 数据：公开仓库 yun-ai-base/x-longreads 的 content/articles/*.json
- * 入口：书单里的「X 长读」（app.js 调用 LongReads.open）
+ * 入口：书单里的「X 私密长文」（app.js 调用 LongReads.open）
  * 依赖 app.js 的全局能力：$ / toast / state / getToken / ghRequest / GhError /
  *   cacheGet / cacheSet / countHits / appendHighlighted / exitSearch / closeSidebar /
  *   updateActiveBookItem
@@ -219,10 +219,10 @@
     root.replaceChildren();
     const box = el('div', 'xlr-state xlr-loading');
     box.appendChild(el('div', 'xlr-spinner'));
-    box.appendChild(el('p', 'xlr-state-text', '正在读取 X 长读…'));
+    box.appendChild(el('p', 'xlr-state-text', '正在读取 X 私密长文…'));
     root.appendChild(box);
     $('tocList').replaceChildren();
-    setNav({ title: 'X 长读 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '正在加载…' });
+    setNav({ title: 'X 私密长文 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '正在加载…' });
     const c = contentEl(); if (c) c.scrollTop = 0;
   }
   function showErrorState(msg) {
@@ -230,7 +230,7 @@
     const root = $('longreadsView');
     root.replaceChildren();
     const box = el('div', 'xlr-state xlr-error');
-    box.appendChild(el('p', 'xlr-state-title', 'X 长读加载失败'));
+    box.appendChild(el('p', 'xlr-state-title', 'X 私密长文加载失败'));
     box.appendChild(el('p', 'xlr-state-text', msg || '无法读取长文数据'));
     const retry = document.createElement('button');
     retry.type = 'button';
@@ -240,7 +240,7 @@
     box.appendChild(retry);
     root.appendChild(box);
     $('tocList').replaceChildren();
-    setNav({ title: 'X 长读 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '加载失败' });
+    setNav({ title: 'X 私密长文 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '加载失败' });
     const c = contentEl(); if (c) c.scrollTop = 0;
   }
 
@@ -279,7 +279,7 @@
         const a = articles[xlr.index];
         if (state.view === 'longreads' && !state.searching) {
           setNav({
-            title: (a && a.title) || 'X 长读 · 收藏的长文',
+            title: (a && a.title) || 'X 私密长文 · 收藏的长文',
             prevDisabled: xlr.index <= 0,
             nextDisabled: xlr.index >= total - 1,
             progress: `第 ${xlr.index + 1} / ${total} 篇 · 约 ${(a && a.read_minutes) || '?'} 分钟`
@@ -434,7 +434,7 @@
       empty.appendChild(el('p', 'xlr-state-text', '在 x-longreads 仓库的 content/articles/ 下新增文章 JSON 后，这里会自动出现。'));
       root.appendChild(empty);
       renderTocCatalog();
-      setNav({ title: 'X 长读 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '共 0 篇' });
+      setNav({ title: 'X 私密长文 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '共 0 篇' });
       if (content) content.scrollTop = 0;
       return;
     }
@@ -447,7 +447,7 @@
 
     renderTocCatalog();
     setNav({
-      title: 'X 长读 · 收藏的长文',
+      title: 'X 私密长文 · 收藏的长文',
       prevDisabled: true,
       nextDisabled: true,
       progress: `共 ${xlr.articles.length} 篇 · 最新收录在前`
