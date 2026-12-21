@@ -24,6 +24,8 @@ const KEYS = {
   scroll: 'bk1024_scroll'
 };
 const DEFAULT_ICON = '📖';
+/* 书单中的特殊入口：X 长读（长文数据来自 yun-ai-base/x-longreads，由 longreads.js 渲染） */
+const LONGREADS_ENTRY = { id: 'x-longreads', type: 'longreads', title: 'X 长读', icon: '📰' };
 const THEMES = ['light', 'sepia', 'dark'];
 const THEME_NAMES = { light: '亮色', sepia: '羊皮纸', dark: '夜间' };
 const FONT_MIN = 13;
@@ -92,7 +94,8 @@ const state = {
   fontFamily: 'serif',
   theme: 'light',
   searching: false,
-  readerReady: false
+  readerReady: false,
+  view: 'book'            // 'book' | 'longreads'
 };
 
 /* ---------- 轻提示 ---------- */
@@ -154,6 +157,8 @@ function cycleTheme() {
 function applyFontSize() {
   const body = $('chapterBody');
   if (body) body.style.fontSize = state.fontSize + 'px';
+  /* 供 X 长读视图跟随同一字号 */
+  document.documentElement.style.setProperty('--reader-fs', state.fontSize + 'px');
 }
 function changeFont(delta) {
   state.fontSize = clamp(state.fontSize + delta, FONT_MIN, FONT_MAX);
@@ -526,14 +531,25 @@ function exitSearch(opts) {
     box.replaceChildren();
   }
   const body = $('chapterBody');
-  if (body) body.classList.remove('hidden');
+  const lv = $('longreadsView');
+  if (state.view === 'longreads') {
+    if (body) body.classList.add('hidden');
+    if (lv) lv.classList.remove('hidden');
+  } else {
+    if (lv) lv.classList.add('hidden');
+    if (body) body.classList.remove('hidden');
+  }
   if (clearInput) {
     const input = $('searchInput');
     if (input) input.value = '';
   }
-  if (wasSearching && state.currentBook && state.chapterList.length) {
+  if (wasSearching) {
     const content = document.querySelector('.content');
-    if (content) content.scrollTop = getSavedScroll(state.chapterIndex);
+    if (state.view === 'longreads') {
+      if (content && window.LongReads) content.scrollTop = window.LongReads.savedScroll();
+    } else if (content && state.currentBook && state.chapterList.length) {
+      content.scrollTop = getSavedScroll(state.chapterIndex);
+    }
   }
 }
 
@@ -617,8 +633,14 @@ function goTo(i) {
   renderChapter(i);
   closeSidebar();
 }
-function nextChapter() { goTo(state.chapterIndex + 1); }
-function prevChapter() { goTo(state.chapterIndex - 1); }
+function nextChapter() {
+  if (state.view === 'longreads') { if (window.LongReads) window.LongReads.step(1); return; }
+  goTo(state.chapterIndex + 1);
+}
+function prevChapter() {
+  if (state.view === 'longreads') { if (window.LongReads) window.LongReads.step(-1); return; }
+  goTo(state.chapterIndex - 1);
+}
 
 /* ---------- 切换书籍 ---------- */
 function getBookProgress(book) {
@@ -632,7 +654,7 @@ function getBookProgress(book) {
   } catch (e) { return ''; }
 }
 function updateActiveBookItem() {
-  const id = state.currentBook ? state.currentBook.id : null;
+  const id = state.view === 'longreads' ? LONGREADS_ENTRY.id : (state.currentBook ? state.currentBook.id : null);
   const items = $('bookDropdownList').querySelectorAll('.book-dropdown-item');
   items.forEach(el => {
     const on = el.dataset.id === id;
@@ -658,10 +680,12 @@ function refreshBookProgress() {
 function renderBookList() {
   const list = $('bookDropdownList');
   list.replaceChildren();
-  state.books.forEach(book => {
+  const entries = state.books.concat([LONGREADS_ENTRY]);
+  entries.forEach(book => {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'book-dropdown-item';
+    if (book.type === 'longreads') item.classList.add('book-dropdown-extra');
     item.dataset.id = book.id;
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', 'false');
@@ -676,7 +700,7 @@ function renderBookList() {
     name.textContent = book.title;
 
     item.append(icon, name);
-    const prog = getBookProgress(book);
+    const prog = book.type === 'longreads' ? '' : getBookProgress(book);
     if (prog) {
       const s = document.createElement('span');
       s.className = 'book-progress';
@@ -685,12 +709,38 @@ function renderBookList() {
     }
     item.addEventListener('click', () => {
       closeBookDropdown();
-      if (state.currentBook && book.id === state.currentBook.id) return;
+      if (book.type === 'longreads') { openLongreads(); return; }
+      if (state.view === 'book' && state.currentBook && book.id === state.currentBook.id) return;
       loadBook(book);
     });
     list.appendChild(item);
   });
   updateActiveBookItem();
+}
+
+/* ---------- X 长读（书单中的特殊入口） ---------- */
+async function openLongreads() {
+  if (!window.LongReads) { toast('长文模块未加载'); return; }
+  if (state.view === 'longreads') {
+    /* 已在长文视图：再次点击回到长文目录（若正在搜索先退出搜索） */
+    closeBookDropdown();
+    closeSidebar();
+    if (state.searching) exitSearch({ clearInput: true });
+    await window.LongReads.open(getToken());
+    updateActiveBookItem();
+    return;
+  }
+  if (state.currentBook && !state.searching) saveScroll();   // 先保存当前书的阅读位置
+  exitSearch({ clearInput: true });
+  state.view = 'longreads';
+  $('bookSelectLabel').textContent = `${LONGREADS_ENTRY.icon} ${LONGREADS_ENTRY.title}`;
+  $('bookSelect').title = `切换书籍（当前：${LONGREADS_ENTRY.title}）`;
+  $('chapterBody').classList.add('hidden');
+  $('longreadsView').classList.remove('hidden');
+  updateActiveBookItem();
+  closeBookDropdown();
+  closeSidebar();
+  await window.LongReads.open(getToken());
 }
 
 function loadBook(book) {
@@ -701,7 +751,15 @@ function loadBook(book) {
     toast(`《${book.title}》内容为空，无法打开`);
     return false;
   }
-  if (state.currentBook && !state.searching) saveScroll();   // 先保存旧书位置
+  /* 从 X 长读切回书：不把长文视图的滚动位置写进书的位置记忆 */
+  if (state.view !== 'longreads' && state.currentBook && !state.searching) saveScroll();
+  if (state.view === 'longreads') {
+    if (window.LongReads) window.LongReads.deactivate();
+    state.view = 'book';
+    const lv = $('longreadsView');
+    if (lv) lv.classList.add('hidden');
+    $('chapterBody').classList.remove('hidden');
+  }
 
   state.currentBook = book;
   state.chapters[book.id] = chapters;
@@ -803,6 +861,10 @@ function countHits(text, needle) {
 
 function doSearch(rawQuery) {
   const q = String(rawQuery || '').trim();
+  if (state.view === 'longreads') {
+    if (window.LongReads) window.LongReads.search(q);
+    return;
+  }
   if (!q || !state.chapterList.length) { exitSearch({ clearInput: false }); return; }
   const needle = q.toLowerCase();
   /* 进入搜索视图前，先记住当前章的阅读位置，退出搜索后可恢复 */
@@ -1062,7 +1124,12 @@ function init() {
 
   /* 离开/刷新页面前保存当前滚动位置 */
   window.addEventListener('pagehide', () => {
-    if (state.readerReady && !state.searching) saveScroll();
+    if (!state.readerReady) return;
+    if (state.view === 'longreads') {
+      if (window.LongReads) window.LongReads.persistScroll();
+      return;
+    }
+    if (!state.searching) saveScroll();
   });
 
   /* 已有 token 自动解锁 */

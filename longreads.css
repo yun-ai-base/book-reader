@@ -1,0 +1,307 @@
+/* ============================================================
+ * 1024 私人阅读器 · X 长读（X 私密长文）
+ * 版式参照 x-longreads：米黄纸感 + 朱砂红 + 衬线大标题 + 编号 + 卡片
+ * 颜色全部映射到站点三档主题变量，保证对比度
+ * ============================================================ */
+
+:root {
+  --xlr-accent: #b8441f;
+  --xlr-accent-strong: #a83b19;
+  --xlr-accent-soft: rgba(184, 68, 31, .08);
+  --xlr-accent-line: rgba(184, 68, 31, .32);
+  --xlr-on-accent: #ffffff;
+}
+[data-theme="sepia"] {
+  --xlr-accent: #b8441f;
+  --xlr-accent-strong: #9a3515;
+  --xlr-accent-soft: rgba(168, 59, 25, .1);
+  --xlr-accent-line: rgba(168, 59, 25, .34);
+  --xlr-on-accent: #ffffff;
+}
+[data-theme="dark"] {
+  --xlr-accent: #e0704f;
+  --xlr-accent-strong: #f0a084;
+  --xlr-accent-soft: rgba(224, 112, 79, .12);
+  --xlr-accent-line: rgba(224, 112, 79, .34);
+  --xlr-on-accent: #1e1c18;
+}
+
+.longreads-view {
+  width: 100%; max-width: 900px; margin: 0 auto;
+  padding: 34px 44px 84px;
+  overflow-wrap: anywhere;          /* 长英文/无空格串不撑破布局 */
+}
+[data-font="serif"] .xlr-p,
+[data-font="serif"] .xlr-list li,
+.xlr-p, .xlr-list li {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+}
+[data-font="sans"] .xlr-p,
+[data-font="sans"] .xlr-list li {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+
+/* ---------- 目录视图：hero ---------- */
+.xlr-hero { padding-bottom: 10px; }
+.xlr-eyebrow {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--xlr-accent-strong); line-height: 1.6;
+}
+.xlr-eyebrow::before { content: ''; width: 26px; height: 1px; background: var(--xlr-accent); flex-shrink: 0; }
+.xlr-hero-title {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 40px; line-height: 1.25; margin: 14px 0 10px;
+  color: var(--text); letter-spacing: .02em; font-weight: 700;
+}
+.xlr-hero-title .xlr-em { color: var(--xlr-accent-strong); }
+.xlr-hero-desc { color: var(--muted); font-size: 15px; line-height: 1.85; max-width: 640px; }
+.xlr-hero-meta {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 10px 30px;
+  margin: 24px 0 28px; padding: 16px 0;
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.xlr-hero-meta li { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.xlr-hero-meta b {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-style: italic; font-size: 22px; color: var(--xlr-accent-strong);
+  margin-right: 6px; font-weight: 700;
+}
+
+/* ---------- 目录视图：卡片 ---------- */
+.xlr-cards { display: flex; flex-direction: column; gap: 22px; }
+.xlr-card {
+  display: grid; grid-template-columns: 300px minmax(0, 1fr);
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  overflow: hidden; cursor: pointer;
+  transition: border-color .2s, box-shadow .2s;
+}
+.xlr-card:hover, .xlr-card:focus-within { border-color: var(--xlr-accent-line); box-shadow: var(--shadow); }
+.xlr-card-coverwrap { position: relative; background: var(--bg); min-height: 200px; }
+img.xlr-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.xlr-no {
+  position: absolute; left: 12px; top: 12px;
+  background: rgba(20, 17, 12, .8); color: #f5efe4;
+  font-size: 11px; letter-spacing: .12em; padding: 4px 10px; border-radius: 999px;
+  line-height: 1.5;
+}
+.xlr-card-body { padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.xlr-tags { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.xlr-tag {
+  font-size: 12px; line-height: 1.7; padding: 1px 10px;
+  color: var(--xlr-accent-strong); background: var(--xlr-accent-soft);
+  border: 1px solid var(--xlr-accent-line); border-radius: 999px;
+  white-space: normal; overflow-wrap: anywhere; max-width: 100%;
+}
+.xlr-card-title {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 24px; line-height: 1.38; color: var(--text); margin-top: 2px; font-weight: 700;
+}
+.xlr-card-en {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  font-style: italic; font-size: 14px; color: var(--muted);
+}
+.xlr-card-summary {
+  font-size: 14px; line-height: 1.8; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.xlr-card-meta {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px;
+  font-size: 12.5px; color: var(--muted); margin-top: 2px;
+}
+.xlr-card-meta .xlr-k { color: var(--xlr-accent-strong); margin-right: 5px; }
+.xlr-card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--border);
+}
+.xlr-card-stats { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.xlr-enter {
+  min-height: 38px; padding: 8px 18px; border-radius: 999px;
+  border: 1px solid transparent; background: var(--xlr-accent); color: var(--xlr-on-accent);
+  font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: filter .15s;
+}
+.xlr-enter:hover { filter: brightness(1.08); }
+.xlr-enter:focus-visible { outline-offset: 3px; }
+
+/* ---------- 文章视图 ---------- */
+.xlr-article {
+  max-width: 760px; margin: 0 auto;
+  font-size: var(--reader-fs, 17px);
+}
+.xlr-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 34px; padding: 6px 14px; margin-bottom: 14px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+  transition: border-color .2s, color .2s;
+}
+.xlr-back:hover { border-color: var(--xlr-accent-line); color: var(--xlr-accent-strong); }
+
+.xlr-head { padding-top: 4px; }
+.xlr-title {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 38px; line-height: 1.28; margin: 12px 0 8px; color: var(--text);
+  letter-spacing: .01em; font-weight: 700;
+}
+.xlr-title-en {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  font-style: italic; font-size: 17px; color: var(--muted); margin-bottom: 14px;
+}
+.xlr-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+.xlr-meta-item { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.xlr-meta-k { color: var(--xlr-accent-strong); margin-right: 5px; }
+.xlr-meta a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.xlr-head .xlr-tags { margin-top: 12px; }
+
+.xlr-cover-wrap {
+  margin-top: 18px; border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--bg);
+}
+.xlr-cover-wrap img.xlr-cover { width: 100%; height: auto; }
+
+.xlr-summary {
+  margin-top: 16px; padding-left: 14px; border-left: 3px solid var(--xlr-accent);
+  font-size: 1em; line-height: 1.9; color: var(--text);
+}
+
+.xlr-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px;
+  margin: 24px 0 4px; padding: 18px 0;
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.xlr-stat-num {
+  display: block;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-style: italic; font-size: 26px; line-height: 1.3; color: var(--xlr-accent-strong); font-weight: 700;
+}
+.xlr-stat-label { font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+/* 编者速览 */
+.xlr-brief {
+  margin: 26px 0 8px; padding: 22px 24px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+}
+.xlr-brief-label { font-size: 12px; letter-spacing: .12em; color: var(--xlr-accent-strong); line-height: 1.6; }
+.xlr-brief-title {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 24px; margin: 6px 0 6px; color: var(--text); font-weight: 700;
+}
+.xlr-brief-note { font-size: 13px; color: var(--muted); line-height: 1.85; margin-bottom: 14px; }
+.xlr-brief-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.xlr-brief-card {
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+  background: var(--bg); min-width: 0;
+}
+.xlr-brief-tag { font-size: 11.5px; letter-spacing: .06em; color: var(--xlr-accent-strong); }
+.xlr-brief-card-title { font-size: 15px; line-height: 1.5; margin: 4px 0; color: var(--text); font-weight: 600; }
+.xlr-brief-card-text { font-size: 13px; line-height: 1.75; color: var(--muted); }
+.xlr-pull {
+  margin: 16px 0 0; padding: 14px 18px;
+  border-left: 3px solid var(--xlr-accent); background: var(--xlr-accent-soft);
+  border-radius: 0 10px 10px 0;
+}
+.xlr-pull-text {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 1.05em; line-height: 1.75; color: var(--text);
+}
+.xlr-pull-cite { display: block; font-style: normal; font-size: 12.5px; color: var(--xlr-accent-strong); margin-top: 6px; }
+
+/* 分节 */
+.xlr-section { margin-top: 30px; }
+.xlr-sec-head {
+  display: flex; align-items: baseline; gap: 10px;
+  border-top: 1px solid var(--border); padding-top: 22px; margin-bottom: 14px;
+}
+.xlr-sec-no {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-style: italic; font-size: 22px; line-height: 1.4; color: var(--xlr-accent-strong);
+  flex-shrink: 0; font-weight: 700;
+}
+.xlr-section-title {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 25px; line-height: 1.42; color: var(--text); font-weight: 700;
+  min-width: 0;
+}
+.xlr-p { line-height: 2; margin: 0 0 .95em; color: var(--text); }
+.xlr-p strong { font-weight: 700; color: inherit; }
+.xlr-fig { margin: 20px 0; }
+.xlr-fig img {
+  display: block; width: 100%; height: auto;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--bg);
+}
+.xlr-figcap { margin-top: 8px; font-size: 13px; line-height: 1.7; color: var(--muted); text-align: center; }
+.xlr-list { padding-left: 1.5em; margin: 0 0 1em; }
+.xlr-list li { line-height: 1.95; margin-bottom: .35em; color: var(--text); }
+.xlr-list li::marker { color: var(--xlr-accent-strong); }
+
+/* 尾部：来源 / 声明 / 署名 */
+.xlr-foot { margin-top: 40px; border-top: 1px solid var(--border); padding-top: 20px; }
+.xlr-sources { display: grid; gap: 6px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+.xlr-source-k { color: var(--xlr-accent-strong); margin-right: 8px; }
+.xlr-source-row a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.xlr-disclaimer { font-size: 12.5px; line-height: 1.85; color: var(--muted); margin: 14px 0; }
+.xlr-signature {
+  margin-top: 12px; padding: 14px 16px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+}
+.xlr-sig-name {
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 18px; color: var(--text); font-weight: 700;
+}
+.xlr-sig-role { font-size: 12.5px; color: var(--muted); margin: 2px 0 6px; }
+.xlr-sig-note { font-size: 12.5px; color: var(--muted); line-height: 1.9; }
+
+/* 搜索命中段落闪烁高亮 */
+.xlr-flash {
+  background: var(--mark-bg); color: var(--mark-fg);
+  border-radius: 4px; box-shadow: 0 0 0 4px var(--mark-bg);
+}
+
+/* 加载 / 错误状态 */
+.xlr-state {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 84px 20px; text-align: center; color: var(--muted);
+}
+.xlr-state-title { font-size: 18px; font-weight: 600; color: var(--text); }
+.xlr-state-text { font-size: 14px; line-height: 1.8; max-width: 420px; }
+.xlr-spinner {
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--xlr-accent);
+  animation: spin .8s linear infinite; margin-bottom: 6px;
+}
+.xlr-retry {
+  min-height: 38px; padding: 8px 22px; margin-top: 4px;
+  border-radius: 999px; border: 1px solid var(--xlr-accent);
+  background: transparent; color: var(--xlr-accent-strong);
+  font-size: 14px; cursor: pointer;
+}
+.xlr-retry:hover { background: var(--xlr-accent-soft); }
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 767px) {
+  .longreads-view { padding: 22px 18px 64px; }
+  .xlr-hero-title { font-size: 30px; }
+  .xlr-hero-desc { font-size: 14px; }
+  .xlr-hero-meta { gap: 8px 22px; margin: 18px 0 22px; }
+  .xlr-card { grid-template-columns: 1fr; }
+  .xlr-card-coverwrap { min-height: 0; aspect-ratio: 2 / 1; }
+  .xlr-card-body { padding: 16px 16px 14px; }
+  .xlr-card-title { font-size: 21px; }
+  .xlr-card-foot { flex-wrap: wrap; }
+  .xlr-title { font-size: 28px; }
+  .xlr-title-en { font-size: 15px; }
+  .xlr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .xlr-stat-num { font-size: 22px; }
+  .xlr-brief { padding: 18px 16px; }
+  .xlr-brief-cards { grid-template-columns: 1fr; }
+  .xlr-section-title { font-size: 21px; }
+  .xlr-sec-no { font-size: 19px; }
+  .xlr-p { line-height: 1.95; }
+  .xlr-foot { margin-top: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xlr-spinner { animation: none; }
+  .xlr-card, .xlr-enter, .xlr-back, .xlr-retry { transition: none; }
+}
