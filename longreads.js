@@ -1,7 +1,9 @@
 /* ============================================================
  * 1024 私人阅读器 · X 私密长文（X 私密长文）
- * 数据：私有仓库 yun-ai-base/book-1024 的 longreads/*.json（与书籍同库，需 token）
- * 图片：longreads/assets/img/*，经 GitHub API 带 token 拉取为 Blob URL（不外链公开站）
+ * 数据：私有仓库 yun-ai-base/book-1024 根目录的 private-articles.json（单文件）
+ *       格式：{ "articles": [ { title, ..., intro:[block], sections:[{title, blocks:[block]}] } ] }
+ *       block: {type:"p", runs:[{t}|{t,b:true}]} | {type:"img", src:"data:image/...;base64,...", caption, w, h} | {type:"ul"|"ol", items:[[run...]]}
+ *       图片以 data URI 内嵌在 JSON 里，页面不请求任何外部图片
  * 入口：书单里的「X 私密长文」（app.js 调用 LongReads.open）
  * 依赖 app.js 的全局能力：$ / toast / state / getToken / ghRequest / GhError /
  *   cacheGet / cacheSet / countHits / appendHighlighted / exitSearch / closeSidebar /
@@ -15,11 +17,10 @@
     owner: 'yun-ai-base',
     repo: 'book-1024',          // 私密长文与书籍同放私有仓库（需 token）
     branch: 'main',
-    dir: 'longreads',           // 目录 longreads/*.json，图片 longreads/assets/img/*
+    dataFile: 'private-articles.json',   // 根目录单个数据 JSON（图片 data URI 内嵌）
     scrollKey: 'bk1024_xlr_scroll'
   };
   const MAX_HITS = 60;
-  const MEDIA_RE = /^[A-Za-z0-9_-]+$/;
 
   /* 模块内部状态 */
   const xlr = {
@@ -55,48 +56,12 @@
     a.rel = 'noopener noreferrer';
     return a;
   }
-  function safeAssetPath(path) {
-    /* 只允许仓库内相对资源路径，拒绝 javascript:/data: 或 .. 穿越 */
-    if (typeof path !== 'string' || !path) return '';
-    if (!/^[A-Za-z0-9_\-./]+$/.test(path) || path.indexOf('..') !== -1) return '';
-    return path.replace(/^\/+/, '');
-  }
-
-  /* ---------- 私有图片：带 token 经 GitHub API 拉取 → Blob URL ---------- */
-  const imgUrls = new Map();          // path -> objectURL（会话内缓存）
-  const IMG_TTL = 7 * 24 * 3600 * 1000;
-
-  async function getImageUrl(path) {
-    const p = safeAssetPath(path);
-    if (!p) throw new Error('bad image path');
-    if (imgUrls.has(p)) return imgUrls.get(p);
-    const key = 'xlr-img:' + p;
-    let blob = null;
-    const cached = await cacheGet(key);
-    if (cached && cached.blob && typeof cached.ts === 'number' && (Date.now() - cached.ts) < IMG_TTL) blob = cached.blob;
-    if (!blob) {
-      const res = await ghRequest(xlr.token, apiUrl(CFG.dir + '/' + p), 'application/vnd.github.raw');
-      blob = await res.blob();
-      if (!blob || !blob.size) throw new Error('empty image');
-      await cacheSet(key, { ts: Date.now(), blob: blob });
-    }
-    const url = URL.createObjectURL(blob);
-    imgUrls.set(p, url);
-    return url;
-  }
-
-  /* 渲染完成后把带 data-xl 路径的图片逐个换成 Blob URL；失败则隐藏该图 */
-  function hydrateImages(root) {
-    root.querySelectorAll('img[data-xl]').forEach(img => {
-      getImageUrl(img.getAttribute('data-xl')).then(url => {
-        img.src = url;
-        img.classList.add('xlr-img-ok');
-      }).catch(() => {
-        img.classList.add('xlr-img-failed');
-        const host = img.closest('figure, .xlr-cover-wrap');
-        if (host) host.classList.add('xlr-img-missing');
-      });
-    });
+  /* 图片只允许内嵌的 data:image/*;base64 URI（拒绝外链 / javascript: / 路径穿越） */
+  function safeImageSrc(v) {
+    if (typeof v !== 'string' || !v) return '';
+    const m = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i.exec(v);
+    if (!m) return '';
+    return 'data:image/' + m[1].toLowerCase() + ';base64,' + m[2].replace(/\s+/g, '');
   }
   function apiUrl(path) {
     return `https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/${path}?ref=${encodeURIComponent(CFG.branch)}`;
@@ -142,8 +107,7 @@
       if (!b) return;
       if (b.type === 'p') out.push(runsText(b.runs));
       else if (b.type === 'img') {
-        const mid = String(b.mediaId || '');
-        if (MEDIA_RE.test(mid) && typeof b.caption === 'string' && b.caption) out.push(b.caption);
+        if (safeImageSrc(b.src) && typeof b.caption === 'string' && b.caption) out.push(b.caption);
       } else if (b.type === 'ul' || b.type === 'ol') {
         (Array.isArray(b.items) ? b.items : []).forEach(it => {
           out.push(Array.isArray(it) ? runsText(it) : (it && typeof it.t === 'string' ? it.t : ''));
@@ -162,8 +126,7 @@
       (Array.isArray(blocks) ? blocks : []).forEach(b => {
         if (!b) return;
         if (b.type === 'img') {
-          const mid = String(b.mediaId || '');
-          if (MEDIA_RE.test(mid)) { imgs++; addText(b.caption || ''); }
+          if (safeImageSrc(b.src)) { imgs++; addText(b.caption || ''); }
         } else if (b.type === 'p') {
           addText(runsText(b.runs));
         } else if (b.type === 'ul' || b.type === 'ol') {
@@ -208,53 +171,54 @@
   }
 
   /* ---------- 数据加载 ---------- */
-  async function fetchArticleFiles(token) {
-    let res;
-    try {
-      res = await ghRequest(token, apiUrl(CFG.dir), 'application/vnd.github+json');
-    } catch (err) {
-      if (err && err.status === 404) return [];   // 私有仓库尚无 longreads/ 目录 → 空态
-      throw err;
-    }
-    const data = await res.json();
-    if (!Array.isArray(data)) throw new GhError(0, '目录数据格式异常');
-    return data.filter(f => f && typeof f.name === 'string' && /\.json$/i.test(f.name));
-  }
-  async function fetchArticleRaw(token, name) {
-    const res = await ghRequest(token, apiUrl(`${CFG.dir}/${name}`), 'application/vnd.github.raw+json');
-    return await res.text();
-  }
   function collectedTime(a) {
     const v = Date.parse(String((a && a.collected) || ''));
     return Number.isFinite(v) ? v : -Infinity;
   }
-  async function loadArticles(token) {
-    const files = await fetchArticleFiles(token);
-    const texts = {};
-    await Promise.all(files.map(async f => {
-      const cacheKey = 'xlr:' + f.name;
-      let text = null;
-      if (f.sha) {
-        const cached = await cacheGet(cacheKey);
-        if (cached && cached.sha === f.sha && typeof cached.text === 'string') text = cached.text;
-      }
-      if (text == null) {
-        text = await fetchArticleRaw(token, f.name);
-        if (f.sha) await cacheSet(cacheKey, { sha: f.sha, text });
-      }
-      texts[f.name] = text;
-    }));
+  function parseArticles(text) {
+    if (!text) return [];
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+    const arr = Array.isArray(data) ? data : (data && Array.isArray(data.articles) ? data.articles : null);
+    if (!arr) return [];
     const out = [];
-    files.forEach(f => {
-      let a = null;
-      try { a = JSON.parse(texts[f.name]); } catch (e) { a = null; }
+    arr.forEach((a, idx) => {
       if (!a || typeof a !== 'object' || typeof a.title !== 'string') return;
-      a.__file = f.name;
-      a.slug = (typeof a.slug === 'string' && a.slug) ? a.slug : f.name.replace(/\.json$/i, '');
+      a.slug = (typeof a.slug === 'string' && a.slug) ? a.slug : ('article-' + (idx + 1));
       out.push(a);
     });
     out.sort((a, b) => (collectedTime(b) - collectedTime(a)) || String(a.slug).localeCompare(String(b.slug)));
     return out;
+  }
+
+  async function loadArticles(token) {
+    /* 1) 根目录列表：取数据文件 sha（用于缓存校验）；文件不存在 → 空态 */
+    let res;
+    try {
+      res = await ghRequest(token, apiUrl(''), 'application/vnd.github+json');
+    } catch (err) {
+      if (err && err.status === 404) return [];
+      throw err;
+    }
+    const list = await res.json();
+    if (!Array.isArray(list)) throw new GhError(0, '目录数据格式异常');
+    const entry = list.find(f => f && f.name === CFG.dataFile);
+    if (!entry) return [];                       // 根目录还没有 private-articles.json
+    const sha = (typeof entry.sha === 'string') ? entry.sha : null;
+
+    /* 2) 读取数据 JSON：sha 未变则用 IndexedDB 缓存 */
+    const cacheKey = 'xlr:' + CFG.dataFile;
+    let text = null;
+    if (sha) {
+      const cached = await cacheGet(cacheKey);
+      if (cached && cached.sha === sha && typeof cached.text === 'string') text = cached.text;
+    }
+    if (text == null) {
+      const r2 = await ghRequest(token, apiUrl(CFG.dataFile), 'application/vnd.github.raw+json');
+      text = await r2.text();
+      if (sha) await cacheSet(cacheKey, { sha, text });
+    }
+    return parseArticles(text);
   }
 
   /* ---------- 加载态 / 错误态 ---------- */
@@ -396,14 +360,14 @@
     card.tabIndex = 0;
 
     const coverWrap = el('div', 'xlr-card-coverwrap');
-    const coverPath = safeAssetPath(a.cover);
-    if (coverPath) {
+    const coverSrc = safeImageSrc(a.cover);
+    if (coverSrc) {
       const img = document.createElement('img');
       img.className = 'xlr-cover';
       img.loading = 'lazy';
       img.decoding = 'async';
       img.alt = (typeof a.cover_alt === 'string' && a.cover_alt) ? a.cover_alt : (a.title || '封面');
-      img.setAttribute('data-xl', coverPath);
+      img.src = coverSrc;
       if (Array.isArray(a.cover_size) && a.cover_size.length === 2) {
         img.width = Number(a.cover_size[0]) || undefined;
         img.height = Number(a.cover_size[1]) || undefined;
@@ -476,7 +440,7 @@
     if (!xlr.articles.length) {
       const empty = el('div', 'xlr-state xlr-empty');
       empty.appendChild(el('p', 'xlr-state-title', '还没有私密长文'));
-      empty.appendChild(el('p', 'xlr-state-text', '把长文 JSON 放进私有仓库 book-1024 的 longreads/ 目录（图片放 longreads/assets/img/），这里会自动出现。'));
+      empty.appendChild(el('p', 'xlr-state-text', '把数据 JSON 放进私有仓库 book-1024 根目录的 private-articles.json（图片以 base64 内嵌），这里会自动出现。'));
       root.appendChild(empty);
       renderTocCatalog();
       setNav({ title: 'X 私密长文 · 收藏的长文', prevDisabled: true, nextDisabled: true, progress: '共 0 篇' });
@@ -489,7 +453,6 @@
     xlr.articles.forEach((a, i) => cards.appendChild(buildCard(a, i)));
     wrap.appendChild(cards);
     root.appendChild(wrap);
-    hydrateImages(root);
 
     renderTocCatalog();
     setNav({
@@ -525,15 +488,15 @@
         units.push({ text: text, el: p });
         sec.appendChild(p);
       } else if (b.type === 'img') {
-        const mid = String(b.mediaId || '');
-        if (!MEDIA_RE.test(mid)) return;
+        const src = safeImageSrc(b.src);
+        if (!src) return;
         const fig = document.createElement('figure');
         fig.className = 'xlr-fig';
         const img = document.createElement('img');
         img.loading = 'lazy';
         img.decoding = 'async';
         img.alt = (typeof b.caption === 'string' && b.caption) ? b.caption : (article.title || '图表');
-        img.setAttribute('data-xl', 'assets/img/' + mid + '.jpg');
+        img.src = src;
         if (Number(b.w) > 0) img.width = Number(b.w);
         if (Number(b.h) > 0) img.height = Number(b.h);
         fig.appendChild(img);
@@ -667,15 +630,15 @@
       a.tags.forEach(t => tags.appendChild(el('li', 'xlr-tag', t)));
       head.appendChild(tags);
     }
-    const coverPath = safeAssetPath(a.cover);
-    if (coverPath) {
+    const coverSrc = safeImageSrc(a.cover);
+    if (coverSrc) {
       const coverWrap = el('div', 'xlr-cover-wrap');
       const img = document.createElement('img');
       img.className = 'xlr-cover';
       img.loading = 'lazy';
       img.decoding = 'async';
       img.alt = (typeof a.cover_alt === 'string' && a.cover_alt) ? a.cover_alt : (a.title || '封面');
-      img.setAttribute('data-xl', coverPath);
+      img.src = coverSrc;
       if (Array.isArray(a.cover_size) && a.cover_size.length === 2) {
         img.width = Number(a.cover_size[0]) || undefined;
         img.height = Number(a.cover_size[1]) || undefined;
@@ -808,7 +771,6 @@
     const root = $('longreadsView');
     root.replaceChildren();
     root.appendChild(buildArticle(a));
-    hydrateImages(root);
     renderTocArticle(a);
 
     const total = xlr.articles.length;

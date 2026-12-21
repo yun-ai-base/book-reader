@@ -253,10 +253,6 @@ img.xlr-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
 .xlr-sig-role { font-size: 12.5px; color: var(--muted); margin: 2px 0 6px; }
 .xlr-sig-note { font-size: 12.5px; color: var(--muted); line-height: 1.9; }
 
-/* 私有图片加载失败时隐藏（保留图注之外的布局） */
-img.xlr-img-failed { display: none; }
-.xlr-fig.xlr-img-missing, .xlr-cover-wrap.xlr-img-missing { display: none; }
-
 /* 搜索命中段落闪烁高亮 */
 .xlr-flash {
   background: var(--mark-bg); color: var(--mark-fg);
